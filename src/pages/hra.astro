@@ -1,0 +1,175 @@
+---
+/**
+ * "Tiko a posledný dážď" – a self-contained canvas platformer (src/game/).
+ * Full-screen, so it deliberately skips BaseLayout, header and footer.
+ */
+const title = "Tiko a posledný dážď";
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+---
+
+<!doctype html>
+<html lang="sk">
+  <head>
+    <meta charset="utf-8" />
+    <title>{title}</title>
+    <meta name="description" content="Pôvodná džungľová skákačka: bež, hojdaj sa na lianach, splavuj rieku a vráť pralesu dážď. 10 levelov, aj na mobile." />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b2f2e" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <link rel="canonical" href={new URL(`${base}hra/`, Astro.site)} />
+    <link rel="icon" href={`${base}images/favicons/favicon.svg`} type="image/svg+xml" />
+    <style is:global>
+      @font-face { font-family: "Baloo 2"; src: url("/fonts/baloo2-latin-ext.woff2") format("woff2"); font-weight: 400 800; font-display: swap; unicode-range: U+0100-02BA, U+1E00-1E9F, U+20A0-20AB; }
+      @font-face { font-family: "Baloo 2"; src: url("/fonts/baloo2-latin.woff2") format("woff2"); font-weight: 400 800; font-display: swap; unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2212; }
+      * { box-sizing: border-box; margin: 0; }
+      html, body { height: 100%; overflow: hidden; overscroll-behavior: none; background: #0b2f2e; }
+      #game {
+        --ink: #0c2b30; --leaf: #c9ee5a; --amber: #ffb52e; --cream: #fff8e2;
+        --t: max(12px, env(safe-area-inset-top)); --r: max(14px, env(safe-area-inset-right)); --b: max(14px, env(safe-area-inset-bottom)); --l: max(14px, env(safe-area-inset-left));
+        position: fixed; inset: 0; height: 100dvh; overflow: hidden; color: var(--cream); font: 600 17px/1.35 "Baloo 2", ui-rounded, system-ui, sans-serif;
+        user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; touch-action: none;
+      }
+      #view, #stage { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+      #stage { touch-action: none; }
+      #game::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, transparent 58%, rgb(4 16 22 / 0.5)); }
+      button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
+      button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+      [hidden] { display: none !important; }
+
+      /* HUD */
+      .hud { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; transition: opacity 0.25s; }
+      [data-screen="play"] .hud, [data-screen="pause"] .hud { opacity: 1; }
+      .top { position: absolute; top: var(--t); left: var(--l); right: var(--r); display: flex; align-items: center; gap: 8px; }
+      .chip { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 2px 14px 0 11px; border-radius: 20px; background: rgb(8 34 40 / 0.62); font-weight: 700; font-size: 19px; font-variant-numeric: tabular-nums; }
+      .chip:empty { display: none; }
+      .chip svg { width: 19px; height: 22px; margin-top: -3px; }
+      #hearts { gap: 4px; padding: 0 12px; }
+      #hearts i { width: 23px; height: 21px; background: #38545a; clip-path: path("M11.5 21C4 15 0 11 0 6.2C0 2.6 2.8 0 6 0c2.300 0 4.400 1.200 5.500 3.200C12.600 1.200 14.700 0 17 0c3.200 0 6 2.600 6 6.200C23 11 19 15 11.500 21Z"); }
+      #hearts i.on { background: linear-gradient(#ff9aac, #ee2f5b 60%); }
+      .top .pause { margin-left: auto; }
+      .round { pointer-events: auto; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: rgb(8 34 40 / 0.62); }
+      .round svg { width: 22px; height: 22px; fill: currentColor; }
+      #bar { position: absolute; top: calc(var(--t) + 50px); left: var(--l); width: 150px; height: 6px; border-radius: 3px; background: rgb(8 34 40 / 0.55); overflow: hidden; }
+      #bar::before { content: ""; display: block; height: 100%; width: var(--p, 0%); border-radius: 3px; background: var(--leaf); }
+      [data-mode="boss"] #bar, [data-mode="bounce"] #bar { display: none; }
+      #boss { position: absolute; top: calc(var(--t) + 54px); left: 50%; width: min(420px, 76vw); transform: translateX(-50%); text-align: center; font-weight: 800; text-shadow: 0 2px 6px #000; }
+      #boss::after { content: ""; display: block; height: 14px; border-radius: 7px; border: 3px solid #240d1c; background: linear-gradient(90deg, #ffb52e, #ff5a3d) 0 0 / var(--hp, 100%) 100% no-repeat #4a1a2a; transition: background-size 0.3s; }
+      #hint { position: absolute; top: 25%; left: 50%; max-width: min(88vw, 480px); width: max-content; padding: 8px 20px 6px; border-radius: 22px; background: var(--cream); color: var(--ink); font-size: 18px; font-weight: 700; text-align: center; opacity: 0; transform: translate(-50%, 10px); transition: opacity 0.25s, transform 0.25s; }
+      #hint.on { opacity: 1; transform: translate(-50%, 0); }
+
+      /* Touch controls */
+      .pad { display: none; }
+      .touch .pad { display: block; }
+      #stick { position: absolute; left: calc(var(--l) + 82px); top: auto; bottom: calc(var(--b) + 2px); width: 124px; height: 124px; margin: 0 0 0 -62px; border-radius: 50%; border: 3px solid rgb(255 248 226 / 0.42); background: rgb(8 34 40 / 0.24); }
+      #stick.on { margin: -62px 0 0 -62px; border-color: rgb(255 248 226 / 0.75); }
+      #stick::after { content: ""; position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px; border-radius: 50%; background: rgb(255 248 226 / 0.72); transform: translate(var(--dx, 0), var(--dy, 0)); }
+      #jump, #fire { position: absolute; place-items: center; border-radius: 50%; border: 3px solid rgb(255 248 226 / 0.6); }
+      .touch #jump, .touch #fire { display: grid; }
+      #jump { right: var(--r); bottom: calc(var(--b) + 4px); width: 104px; height: 104px; background: rgb(201 238 90 / 0.42); }
+      #jump.on { background: rgb(201 238 90 / 0.85); transform: scale(0.94); }
+      #fire { right: calc(var(--r) + 116px); bottom: var(--b); width: 72px; height: 72px; pointer-events: auto; touch-action: none; background: rgb(255 181 46 / 0.45); }
+      #fire:active { background: rgb(255 181 46 / 0.9); transform: scale(0.94); }
+      #jump svg { width: 46px; } #fire svg { width: 34px; }
+      .pad svg { fill: none; stroke: #fff; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+
+      /* Panels */
+      [data-panel] { position: absolute; inset: 0; z-index: 3; display: flex; opacity: 0; visibility: hidden; transition: opacity 0.25s, visibility 0.25s; padding: var(--t) var(--r) var(--b) var(--l); }
+      [data-screen="title"] [data-panel="title"], [data-screen="map"] [data-panel="map"], [data-screen="pause"] [data-panel="pause"], [data-screen="result"] [data-panel="result"], [data-screen="end"] [data-panel="end"], [data-screen="load"] [data-panel="load"] { opacity: 1; visibility: visible; }
+      h1, h2 { font-weight: 800; line-height: 0.95; text-wrap: balance; }
+      .btn { min-height: 54px; padding: 7px 28px 4px; border-radius: 27px; font-size: 21px; font-weight: 800; color: var(--cream); background: rgb(8 34 40 / 0.72); }
+      .btn.main { color: #20330a; background: linear-gradient(#e2f77c, #a9d936); box-shadow: 0 5px 0 #5f8a1c, 0 14px 26px rgb(4 20 24 / 0.4); }
+      .btn.main:active { transform: translateY(4px); box-shadow: 0 1px 0 #5f8a1c; }
+      .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+      [data-panel="title"] { flex-direction: column; justify-content: center; gap: 22px; padding-left: max(var(--l), 6vw); background: linear-gradient(90deg, rgb(5 34 40 / 0.72), transparent 62%); }
+      [data-panel="title"] h1 { font-size: clamp(52px, min(11vw, 23vh), 132px); letter-spacing: -0.02em; text-shadow: 0 5px 0 rgb(6 40 44 / 0.8), 0 18px 40px rgb(4 24 28 / 0.6); }
+      [data-panel="title"] h1 span { display: block; font-size: 0.45em; letter-spacing: 0; color: #a8f4ff; }
+      [data-panel="title"] p { max-width: 30ch; font-size: clamp(17px, 2.2vw, 21px); text-shadow: 0 2px 8px rgb(4 24 28 / 0.9); }
+      .corner { position: absolute; top: var(--t); right: var(--r); display: flex; gap: 8px; }
+      .nofull [data-do="full"] { display: none; }
+      [data-do="mute"][aria-pressed="true"] .waves { display: none; }
+      [data-do="mute"][aria-pressed="false"] .cross { display: none; }
+      [data-panel="map"] { flex-direction: column; gap: 14px; background: rgb(5 30 36 / 0.78); overflow-y: auto; touch-action: pan-y; }
+      [data-panel="map"] header { display: flex; align-items: center; gap: 14px; } [data-panel="map"] h2 { font-size: 34px; padding-top: 6px; }
+      #levels { list-style: none; padding: 0; margin: auto; width: 100%; max-width: 1180px; display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(150px, 18%)), 1fr)); }
+      .card { position: relative; display: grid; align-content: end; justify-items: start; gap: 3px; width: 100%; min-height: clamp(124px, 32vh, 190px); padding: 12px 14px; border-radius: 22px; overflow: hidden; text-align: left; isolation: isolate; background: radial-gradient(circle at 74% 26%, #fff 0 9%, transparent 10%), linear-gradient(var(--a), var(--b) 62%); touch-action: pan-y; }
+      .card::before { content: ""; position: absolute; inset: 38% -12% -30%; z-index: -1; border-radius: 50% 40% 0 0; background: linear-gradient(var(--d) 0 7px, var(--c) 8px); transform: rotate(-5deg); }
+      .card.bonus { outline: 4px solid var(--amber); outline-offset: -4px; }
+      .card:focus-visible { outline: 4px solid #fff; }
+      .num { position: absolute; top: 6px; left: 14px; font-size: 42px; font-weight: 800; line-height: 1.1; color: #fff; text-shadow: 0 2px 0 rgb(6 30 36 / 0.55); }
+      .name { font-size: 18px; font-weight: 800; line-height: 1.1; text-shadow: 0 1px 5px rgb(0 0 0 / 0.6); }
+      .tag { position: absolute; top: 10px; right: 10px; padding: 3px 10px 1px; border-radius: 12px; font-size: 14px; font-weight: 800; color: #3a1c02; background: var(--amber); } .tag:empty { display: none; }
+      .stars { display: inline-flex; gap: 4px; } .stars i { width: 21px; height: 21px; background: rgb(255 255 255 / 0.3); clip-path: polygon(50% 0, 63% 34%, 100% 36%, 71% 59%, 81% 95%, 50% 75%, 19% 95%, 29% 59%, 0 36%, 37% 34%); } .stars i.on { background: #ffd23f; }
+      .center { align-items: center; justify-content: center; background: rgb(5 30 36 / 0.55); }
+      .sheet { display: grid; justify-items: center; gap: 14px; width: min(100%, 430px); max-height: 100%; overflow-y: auto; padding: 24px 24px 28px; border-radius: 30px; text-align: center; color: var(--ink); background: var(--cream); }
+      .sheet h2 { font-size: 34px; } .sheet .row { justify-content: center; } .sheet .btn:not(.main) { color: var(--ink); background: #d9e6cf; font-size: 18px; min-height: 48px; padding-inline: 20px; }
+      .sheet button:focus-visible { outline-color: #137a86; } .sheet .stars { gap: 8px; } .sheet .stars i { width: 50px; height: 50px; background: #d5d8c4; } .sheet .stars i.on { background: #f7b212; }
+      .sheet dl { display: flex; gap: 30px; } .sheet dt { font-size: 15px; } .sheet dd { font-size: 27px; font-weight: 800; line-height: 1.1; }
+      [data-panel="load"] { flex-direction: column; align-items: center; justify-content: center; gap: 8px; z-index: 5; text-align: center; background: #0b2f2e; } [data-panel="load"] h2 { font-size: clamp(38px, 8vw, 76px); } #load-kicker { color: var(--leaf); font-size: 20px; } #load-text { max-width: 36ch; }
+      @media (max-aspect-ratio: 4/5) {
+        [data-panel="title"] { justify-content: flex-start; padding-top: calc(var(--t) + 74px); background: linear-gradient(rgb(5 34 40 / 0.74), transparent 66%); }
+        #stick { bottom: calc(var(--b) + 34px); } #jump { bottom: calc(var(--b) + 40px); } #fire { right: calc(var(--r) + 74px); bottom: calc(var(--b) + 152px); }
+        #levels { grid-template-columns: 1fr 1fr; margin-top: 0; }
+      }
+      @media (max-height: 420px) { .sheet { gap: 9px; padding-block: 16px 20px; } .sheet h2 { font-size: 27px; } .sheet .stars i { width: 36px; height: 36px; } #levels { grid-template-columns: repeat(5, 1fr); } .card { min-height: 126px; } .name { font-size: 16px; } [data-panel="title"] { gap: 12px; } }
+      @media (prefers-reduced-motion: reduce) { * { transition-duration: 0.01s !important; } }
+    </style>
+  </head>
+  <body>
+    <main id="game" data-screen="load">
+      <canvas id="view" aria-label="Herná plocha"></canvas>
+      <div id="stage"></div>
+
+      <div class="hud">
+        <div class="top">
+          <span id="hearts" class="chip" role="img" aria-label="Srdcia"></span>
+          <span class="chip"><svg viewBox="0 0 20 24" aria-hidden="true"><path fill="#8ff0ff" d="M10 0c3 7 9 9 9 15a9 9 0 0 1-18 0C1 9 7 7 10 0Z" /></svg><span id="drops">0</span></span>
+          <span class="chip"><svg viewBox="0 0 20 24" aria-hidden="true"><path fill="#ffb52e" d="m10 0 9 8-2 11-7 5-7-5L1 8Z" /></svg><span id="ambers">0/3</span></span>
+          <span id="clock" class="chip"></span>
+          <button type="button" class="round pause" data-do="pause" aria-label="Pauza"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="2" /><rect x="14" y="4" width="5" height="16" rx="2" /></svg></button>
+        </div>
+        <div id="bar"></div>
+        <div id="boss" hidden>Suchár</div>
+        <div id="hint" aria-live="polite"></div>
+        <div id="stick" class="pad"></div>
+        <div id="fire" class="pad"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20C4 9 10 4 20 4c0 10-5 16-16 16Zm0 0 9-9" /></svg></div>
+        <div id="jump" class="pad"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 13 7-7 7 7M5 20l7-7 7 7" /></svg></div>
+      </div>
+
+      <section data-panel="title">
+        <h1>Tiko <span>a posledný dážď</span></h1>
+        <p>Prales vyschol. Bež, hojdaj sa na lianach a priveď dážď domov.</p>
+        <div class="row">
+          <button type="button" class="btn main" data-do="play" data-main>Hrať</button>
+          <button type="button" class="btn" data-do="map">Výber levelu</button>
+        </div>
+        <div class="corner">
+          <button type="button" class="round" data-do="mute" aria-pressed="false" aria-label="Vypnúť zvuk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l6 5V4L7 9Z" /><path class="waves" d="M16 7.500a6 6 0 0 1 0 9M18.500 4.500a10 10 0 0 1 0 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /><path class="cross" d="m16 9 6 6m0-6-6 6" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" /></svg></button>
+          <button type="button" class="round" data-do="full" aria-label="Celá obrazovka"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" /></svg></button>
+        </div>
+      </section>
+
+      <section data-panel="map" inert>
+        <header><button type="button" class="round" data-do="title" aria-label="Späť"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /></svg></button><h2>Výber levelu</h2></header>
+        <ol id="levels"></ol>
+      </section>
+
+      <section data-panel="pause" class="center" inert>
+        <div class="sheet"><h2>Pauza</h2><button type="button" class="btn main" data-do="resume" data-main>Pokračovať</button><div class="row"><button type="button" class="btn" data-do="retry">Odznova</button><button type="button" class="btn" data-do="map">Levely</button><button type="button" class="btn" data-do="mute" aria-pressed="false">Zvuk</button></div></div>
+      </section>
+
+      <section data-panel="result" class="center" inert>
+        <div class="sheet"><h2 id="res-name"></h2><div id="res-stars"></div><dl><div><dt>Kvapky</dt><dd id="res-drops"></dd></div><div><dt>Jantáre</dt><dd id="res-amber"></dd></div></dl><p id="res-tip"></p><button type="button" class="btn main" data-do="next" data-main>Ďalší level</button><div class="row"><button type="button" class="btn" data-do="retry">Odznova</button><button type="button" class="btn" data-do="map">Levely</button></div></div>
+      </section>
+
+      <section data-panel="end" class="center" inert>
+        <div class="sheet"><h2>Prší!</h2><p>Suchárov pancier praskol a dážď sa vrátil do pralesa. Tiko je doma.</p><dl><div><dt>Hviezdy</dt><dd id="end-stars"></dd></div></dl><button type="button" class="btn main" data-do="map" data-main>Výber levelu</button></div>
+      </section>
+
+      <section data-panel="load"><p id="load-kicker"></p><h2 id="load-name">Tiko</h2><p id="load-text">Prales sa prebúdza…</p></section>
+    </main>
+    <script>
+      import "@/game/main";
+    </script>
+  </body>
+</html>

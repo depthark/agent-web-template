@@ -40,7 +40,8 @@
     "cms:local": "decap-server",
     "image-set": "bun scripts/image-set.ts",
     "typecheck": "astro check && node node_modules/typescript-7/bin/tsc --noEmit",
-    "placeholders": "bun scripts/placeholders.ts"
+    "placeholders": "bun scripts/placeholders.ts",
+    "game:check": "bun scripts/game-check.ts"
   },
   "engines": {
     "node": ">=24.0.0",

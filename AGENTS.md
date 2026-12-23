@@ -63,6 +63,7 @@ Project skills live in `.agents/skills/<name>/SKILL.md`. When a task matches a s
 | PWA | Manifest + service worker + offline page | `public/manifest.webmanifest`, `public/sw.js`, `src/pages/offline.astro` |
 | UI icons | [Heroicons](https://heroicons.com) (`heroicons` package, MIT, by Tailwind Labs) inlined at build – `<Icon name="…">`, no JS | `src/components/ui/Icon.astro` |
 | App icons | Favicon/PWA set generated from `public/images/logo.svg` | `bun run icons` |
+| Game (`/hra/`) | "Tiko a posledný dážď", an original canvas platformer: no engine, no image or audio files; full-screen, so it skips `BaseLayout` | `src/pages/hra.astro`, `src/game/` |
 | CI | GitHub Actions build check only (Cloudflare deploys) | `.github/workflows/build.yml` |
 
 ## Structure
@@ -78,7 +79,8 @@ scripts/              image-set.ts, generate-icons.ts, placeholders.ts
 src/data/             site.ts + content/ (settings, home, projects page, contact, projects/<slug>.json)
 src/lib/              image-set, gallery, images (hero preload), markdown, navigation, og-image, structured-data, site-data
 src/components/       SiteHeader, MobileMenu, SiteFooter, HeroSection, SectionIntro, FaqSection, ProjectSection, ThemeToggle, SocialLinks, ui/, icons/
-src/pages/            index, projekty, kontakt, 404, offline, sitemap.xml, llms.txt, build.json, og/[slug].jpg, agent/site.json
+src/game/             world (simulation, no DOM), levels, art + sprites + render (canvas), audio (Web Audio), input, main
+src/pages/            index, hra (game), projekty, kontakt, 404, offline, sitemap.xml, llms.txt, build.json, og/[slug].jpg, agent/site.json
 ```
 
 ## Design system
@@ -152,4 +154,5 @@ Lighthouse 100 in all four categories on every page, mobile and desktop; LCP < 2
 - `bun run image-set <file-or-url> /gallery/<group>/<name>` – make an image set, prints `{ src, focus, … }`
 - `bun run icons` – favicon/PWA icons from `public/images/logo.svg`
 - `bun run placeholders` – regenerate the template's placeholder photos
+- `bun run game:check` – bots play all ten game levels in the real simulation; run after touching `src/game/world.ts` or `levels.ts`
 - `public/styles/tailwind.css` is generated but committed – regenerate, never edit.
